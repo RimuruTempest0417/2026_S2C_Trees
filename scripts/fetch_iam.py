@@ -59,10 +59,12 @@ def _curl_get(url, binary=False):
     """用系統 curl 再試一次（含 3 次重試）。回傳 None 代表也失敗。"""
     try:
         out = subprocess.run(
-            ["curl", "-sSL", "--compressed", "--max-time", "90",
+            ["curl", "-fsSL", "--compressed", "--max-time", "90",
              "--retry", "3", "--retry-delay", "5", "--retry-all-errors",
              "-A", UA, url],
             check=True, capture_output=True)
+        if not out.stdout:
+            return None
         return out.stdout if binary else out.stdout.decode("utf-8")
     except (subprocess.CalledProcessError, FileNotFoundError):
         return None
@@ -87,6 +89,8 @@ def get(url, tries=5, binary=False):
                 if resp.headers.get("Content-Encoding") == "gzip":
                     import gzip
                     raw = gzip.decompress(raw)
+                if not raw:
+                    raise urllib.error.URLError("empty response")
             return raw if binary else raw.decode("utf-8")
         except (urllib.error.URLError, OSError) as e:
             last = e
